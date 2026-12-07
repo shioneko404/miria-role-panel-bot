@@ -1,0 +1,5 @@
+{
+  "channelId": "",
+  "roles": [],
+  "_說明": "舊版的單一伺服器設定（可以不填）。現在每個伺服器各自用 /role-add、/postroles 設定，存在 guildConfig.json。"
+}
