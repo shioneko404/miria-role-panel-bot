@@ -1,4 +1,6 @@
 require('dotenv').config();
+// 魔女聊天的共用設定（Gemini 金鑰等）放在另一個檔案，.env 的 WITCH_CHAT_ENV 指向它
+if (process.env.WITCH_CHAT_ENV) require('dotenv').config({ path: process.env.WITCH_CHAT_ENV });
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Collection, GatewayIntentBits, MessageFlags } = require('discord.js');
@@ -7,9 +9,14 @@ const { buildPanelMessage } = require('./panel');
 const { getGuildConfig, setGuildConfig } = require('./lib/guildStore');
 const { dangerousPermsOf } = require('./lib/roleSafety');
 
+const { createWitchChat } = require('./lib/witchChat');
+
+// 魔女聊天：有填 Gemini 金鑰才要求 GuildMessages＋MessageContent（被 @ 或回覆時讀對話）
+const chatOn = Boolean(process.env.GEMINI_CHAT_API_KEY);
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  intents: [GatewayIntentBits.Guilds, ...(chatOn ? [GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] : [])],
 });
+const chat = createWitchChat(client, { dir: __dirname });
 
 client.commands = new Collection();
 const commandsPath = path.join(__dirname, 'commands');
@@ -21,6 +28,11 @@ for (const file of fs.readdirSync(commandsPath).filter((f) => f.endsWith('.js'))
 // 逐一檢查目前加入的每個伺服器，各自看有沒有設定過面板頻道/身分組，
 // 有的話就更新（或補發）那則面板訊息。伺服器之間完全獨立，不會互相
 // 影響——這樣同一個 bot 才能真正同時服務多個伺服器。
+// --- 魔女聊天（只在開放的伺服器、被 @ 或被回覆時）------------------------------
+client.on('messageCreate', (message) => {
+  chat.handle(message);
+});
+
 client.once('clientReady', async () => {
   console.log(`已登入：${client.user.tag}`);
 
